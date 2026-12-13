@@ -1,0 +1,926 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<title>aoi.js / BDFD Practice Lab</title>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    margin: 0; padding: 0; width: 100%; height: 100%;
+    overflow: hidden; background: #1e2124; color: #dcddde;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    -webkit-text-size-adjust: 100%;
+    position: relative;
+  }
+  input, textarea, button { font-family: inherit; -webkit-appearance: none; }
+
+  /* === FIX #3: position:fixed full-screen avoids iOS 100vh bug === */
+  .app {
+    position: fixed;
+    top: 0; left: 0; right: 0; bottom: 0;
+    display: -webkit-flex; display: flex;
+    -webkit-flex-direction: column; flex-direction: column;
+    overflow: hidden;
+  }
+  .header {
+    background: #2f3136; padding: 8px 12px;
+    border-bottom: 1px solid #202225;
+    display: -webkit-flex; display: flex;
+    -webkit-align-items: center; align-items: center;
+    -webkit-justify-content: space-between; justify-content: space-between;
+    -webkit-flex-shrink: 0; flex-shrink: 0;
+  }
+  .header h1 { font-size: 15px; font-weight: 700; margin: 0; color: #fff; white-space: nowrap; }
+  .tabs {
+    display: -webkit-flex; display: flex;
+    overflow-x: auto; -webkit-overflow-scrolling: touch;
+    white-space: nowrap; padding: 0 4px;
+  }
+  .tab-btn {
+    background: transparent; border: none; color: #b9bbbe;
+    padding: 8px 12px; border-radius: 4px;
+    font-size: 13px; font-weight: 600; cursor: pointer;
+    margin-right: 4px; flex-shrink: 0; -webkit-appearance: none;
+  }
+  .tab-btn.active { background: #40444b; color: #fff; }
+  .tab-btn.has-alert { color: #faa61a; }
+  .main {
+    -webkit-flex: 1; flex: 1;
+    display: -webkit-flex; display: flex;
+    overflow: hidden; position: relative; min-height: 0;
+  }
+  .panel {
+    display: none;
+    -webkit-flex: 1; flex: 1;
+    -webkit-flex-direction: column; flex-direction: column;
+    overflow: hidden; min-height: 0;
+  }
+  .panel.active { display: -webkit-flex; display: flex; }
+
+  /* === EDITOR === */
+  .editor-wrap {
+    -webkit-flex: 1; flex: 1;
+    display: -webkit-flex; display: flex;
+    -webkit-flex-direction: column; flex-direction: column;
+    padding: 8px; overflow: hidden; min-height: 0;
+  }
+  .editor-area {
+    -webkit-flex: 1; flex: 1;
+    display: -webkit-flex; display: flex;
+    overflow: hidden; min-height: 0;
+    background: #2f3136;
+    border: 1px solid #202225;
+    border-radius: 4px;
+  }
+  /* === FIX #5: line number gutter === */
+  .line-nums {
+    flex-shrink: 0; width: 44px;
+    padding: 12px 6px 12px 0;
+    background: #282b30; color: #72767d;
+    font-family: "Courier New", Courier, monospace;
+    font-size: 14px; line-height: 1.5;
+    text-align: right;
+    overflow-y: scroll; overflow-x: hidden;
+    -webkit-user-select: none; user-select: none;
+    scrollbar-width: none;
+    white-space: pre;
+  }
+  .line-nums::-webkit-scrollbar { display: none; }
+  #codeEditor {
+    -webkit-flex: 1; flex: 1;
+    width: 100%; height: 100%;
+    padding: 12px; padding-left: 8px;
+    background: #2f3136; color: #dcddde;
+    border: none;
+    font-family: "Courier New", Courier, monospace;
+    /* === FIX #4: 16px avoids iOS zoom-on-focus === */
+    font-size: 16px; line-height: 1.5;
+    resize: none; outline: none;
+    -webkit-appearance: none;
+    white-space: pre; overflow: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+  .toolbar {
+    display: -webkit-flex; display: flex;
+    -webkit-flex-wrap: wrap; flex-wrap: wrap;
+    padding: 8px 0; flex-shrink: 0;
+  }
+  .btn {
+    background: #7289da; color: #fff; border: none;
+    padding: 10px 16px; border-radius: 4px;
+    font-size: 13px; font-weight: 600; cursor: pointer;
+    margin-right: 8px; margin-bottom: 6px; -webkit-appearance: none;
+  }
+  .btn.secondary { background: #4f545c; }
+  .btn.danger { background: #ed4245; }
+  .btn:active { opacity: 0.8; }
+
+  /* === DISCORD === */
+  .discord-panel {
+    display: -webkit-flex; display: flex;
+    -webkit-flex-direction: column; flex-direction: column;
+    background: #36393f; height: 100%; min-height: 0;
+  }
+  .discord-header {
+    padding: 12px; background: #2f3136;
+    border-bottom: 1px solid #202225;
+    font-weight: 600; font-size: 14px; color: #fff; flex-shrink: 0;
+  }
+  .messages {
+    -webkit-flex: 1; flex: 1; min-height: 0;
+    overflow-y: auto; -webkit-overflow-scrolling: touch;
+    padding: 12px;
+  }
+  .msg { display: -webkit-flex; display: flex; margin-bottom: 14px; }
+  .avatar {
+    width: 38px; height: 38px; border-radius: 50%;
+    background: #7289da; color: #fff;
+    display: -webkit-flex; display: flex;
+    -webkit-align-items: center; align-items: center;
+    -webkit-justify-content: center; justify-content: center;
+    font-weight: 700; font-size: 15px;
+    margin-right: 10px; flex-shrink: 0;
+  }
+  .msg-body { -webkit-flex: 1; flex: 1; min-width: 0; }
+  .msg-author { font-weight: 600; font-size: 13px; color: #fff; margin-bottom: 2px; }
+  .bot-tag {
+    background: #7289da; color: #fff;
+    font-size: 9px; padding: 1px 4px; border-radius: 3px;
+    margin-left: 4px; vertical-align: middle; font-weight: 700;
+  }
+  .msg-text {
+    font-size: 14px; line-height: 1.4;
+    white-space: pre-wrap; word-wrap: break-word; color: #dcddde;
+  }
+  .input-area { padding: 10px; background: #40444b; flex-shrink: 0; }
+  #chatInput {
+    width: 100%; background: #40444b; border: none;
+    color: #dcddde; padding: 12px; border-radius: 4px;
+    font-size: 16px; outline: none; -webkit-appearance: none;
+  }
+  #chatInput::-webkit-input-placeholder { color: #72767d; }
+
+  /* === TUTORIALS === */
+  .tutorials-panel {
+    overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 12px;
+  }
+  .tut-card {
+    background: #2f3136; border-radius: 8px;
+    padding: 12px; margin-bottom: 12px;
+    border: 1px solid #202225;
+  }
+  .tut-card h3 { margin: 0 0 6px 0; font-size: 14px; color: #fff; }
+  .tut-card p { margin: 0 0 8px 0; font-size: 13px; line-height: 1.4; color: #b9bbbe; }
+  .code-block {
+    background: #1e2124; padding: 8px; border-radius: 4px;
+    font-family: "Courier New", Courier, monospace;
+    font-size: 12px; white-space: pre-wrap; word-break: break-all;
+    color: #b9bbbe; margin: 8px 0; border: 1px solid #202225;
+  }
+  .tut-card .btn { padding: 6px 12px; font-size: 12px; }
+
+  /* === DEBUG === */
+  .debug-toolbar {
+    padding: 8px 12px; background: #2f3136;
+    border-bottom: 1px solid #202225; flex-shrink: 0;
+  }
+  .debug-toolbar .btn { padding: 6px 12px; font-size: 12px; }
+  .debug-status {
+    padding: 8px 12px; background: #2f3136;
+    border-bottom: 1px solid #202225;
+    font-size: 12px; font-weight: 600;
+    color: #b9bbbe; flex-shrink: 0;
+  }
+  .debug-status.ok { color: #3ba55c; }
+  .debug-status.error { color: #ed4245; }
+  .debug-status.running { color: #faa61a; }
+  /* === FIX #6: guaranteed scrollable debug container === */
+  .debug-panel {
+    -webkit-flex: 1; flex: 1;
+    min-height: 0; overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    padding: 12px; background: #1e2124;
+    font-family: "Courier New", Courier, monospace;
+    font-size: 12px; line-height: 1.55;
+  }
+  #debugLog {
+    white-space: pre-wrap; word-break: break-all;
+    color: #b9bbbe; margin: 0;
+  }
+  .bug-link {
+    color: #faa61a; text-decoration: underline;
+    cursor: pointer;
+  }
+  .bug-link:active { color: #fff; }
+
+  ::-webkit-scrollbar { width: 6px; height: 6px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: #202225; border-radius: 3px; }
+
+  @media (max-width: 500px) {
+    .header h1 { font-size: 13px; }
+    .tab-btn { padding: 6px 8px; font-size: 12px; }
+    .line-nums { width: 38px; font-size: 13px; }
+    #codeEditor { font-size: 16px; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <div class="header">
+    <h1>aoi.js / BDFD Lab</h1>
+    <div class="tabs">
+      <button class="tab-btn active" data-tab="editor">Editor</button>
+      <button class="tab-btn" data-tab="discord">Discord</button>
+      <button class="tab-btn" data-tab="tutorials">Tutorials</button>
+      <button class="tab-btn" data-tab="debug">Debug</button>
+    </div>
+  </div>
+
+  <div class="main">
+
+    <!-- EDITOR -->
+    <div class="panel active" id="panel-editor">
+      <div class="editor-wrap">
+        <div class="editor-area">
+          <div class="line-nums" id="lineNums">1</div>
+          <textarea id="codeEditor" wrap="off" spellcheck="false" autocapitalize="off" autocorrect="off">client.command({
+  name: "ping",
+  code: `Pong! $pingms`
+});
+
+client.command({
+  name: "hello",
+  code: `Hello $authorUsername! Your ID is $authorID`
+});</textarea>
+        </div>
+        <div class="toolbar">
+          <button class="btn" id="runBtn">▶ Run Code</button>
+          <button class="btn secondary" id="clearBtn">Clear</button>
+          <button class="btn secondary" id="downloadBtn">⬇ Download</button>
+          <button class="btn secondary" id="loadExampleBtn">Load Example</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- DISCORD -->
+    <div class="panel" id="panel-discord">
+      <div class="discord-panel">
+        <div class="discord-header"># general — Practice Server</div>
+        <div class="messages" id="messages">
+          <div class="msg">
+            <div class="avatar" style="background:#ed4245;">S</div>
+            <div class="msg-body">
+              <div class="msg-author">System</div>
+              <div class="msg-text">Welcome! Type a command like <b>!ping</b> or <b>!hello</b> below.</div>
+            </div>
+          </div>
+        </div>
+        <div class="input-area">
+          <input id="chatInput" type="text" placeholder="Message #general..." autocomplete="off" autocapitalize="off" autocorrect="off">
+        </div>
+      </div>
+    </div>
+
+    <!-- TUTORIALS -->
+    <div class="panel" id="panel-tutorials">
+      <div class="tutorials-panel" id="tutorialsContent"></div>
+    </div>
+
+    <!-- DEBUG -->
+    <div class="panel" id="panel-debug">
+      <div class="debug-toolbar">
+        <button class="btn secondary" id="clearDebugBtn">Clear Log</button>
+        <button class="btn" id="bugTesterBtn">🐞 Run Bug Tester</button>
+      </div>
+      <div class="debug-status" id="debugStatus">Ready — click "Run Bug Tester" to check your code.</div>
+      <div class="debug-panel" id="debugPanel">
+        <pre id="debugLog">Debug log ready.
+</pre>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<script>
+(function() {
+  "use strict";
+
+  /* ============================================================
+     STATE
+     ============================================================ */
+  var commands = {};
+  var globalVars = {};
+  var userVars = {};
+
+  var codeEditor = document.getElementById("codeEditor");
+  var lineNums   = document.getElementById("lineNums");
+  var debugLog   = document.getElementById("debugLog");
+  var debugPanel = document.getElementById("debugPanel");
+  var debugStatus= document.getElementById("debugStatus");
+
+  /* ============================================================
+     LOGGING (plain text, scroll-safe)
+     ============================================================ */
+  function log(msg) {
+    try {
+      var ts = new Date().toLocaleTimeString();
+      debugLog.textContent += "[" + ts + "] " + msg + "\n";
+      debugPanel.scrollTop = debugPanel.scrollHeight;
+    } catch (e) { /* ignore */ }
+  }
+  function logHtml(html) {
+    try {
+      var ts = new Date().toLocaleTimeString();
+      debugLog.innerHTML += "[" + ts + "] " + html + "\n";
+      debugPanel.scrollTop = debugPanel.scrollHeight;
+    } catch (e) { /* ignore */ }
+  }
+  function escapeHtml(s) {
+    return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+  }
+
+  /* ============================================================
+     SUPPORTED $FUNCTIONS
+     ============================================================ */
+  var supportedFunctions = {
+    pingms: function() { return (Math.floor(Math.random() * 80) + 20) + "ms"; },
+    ping: function() { return (Math.floor(Math.random() * 80) + 20) + "ms"; },
+    authorid: function(a, ctx) { return ctx.author.id; },
+    authorusername: function(a, ctx) { return ctx.author.username; },
+    message: function(a, ctx) { return ctx.message; },
+    args: function(a, ctx) {
+      var idx = parseInt(a[0], 10) - 1;
+      return ctx.args[idx] || "";
+    },
+    argscount: function(a, ctx) { return String(ctx.args.length); },
+    sendmessage: function(a, ctx) { ctx.send(a.join(";")); return ""; },
+    reply: function(a, ctx) { ctx.send(a.join(";")); return ""; },
+    deletecommand: function() { return ""; },
+    nomention: function() { return ""; },
+    setvar: function(a) { globalVars[a[0]] = a[1] || ""; return ""; },
+    getvar: function(a) { return globalVars[a[0]] || ""; },
+    setuservar: function(a, ctx) {
+      var uid = a[2] || ctx.author.id;
+      if (!userVars[uid]) userVars[uid] = {};
+      userVars[uid][a[0]] = a[1] || "";
+      return "";
+    },
+    getuservar: function(a, ctx) {
+      var uid = a[1] || ctx.author.id;
+      if (userVars[uid] && userVars[uid][a[0]] !== undefined) return userVars[uid][a[0]];
+      return "";
+    },
+    random: function(a) {
+      var min = parseInt(a[0], 10) || 0;
+      var max = parseInt(a[1], 10) || 100;
+      return String(Math.floor(Math.random() * (max - min + 1)) + min);
+    },
+    randomstring: function(a) {
+      var len = parseInt(a[0], 10) || 10;
+      var chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
+      var out = "";
+      for (var i = 0; i < len; i++) out += chars.charAt(Math.floor(Math.random() * chars.length));
+      return out;
+    },
+    math: function(a) {
+      var expr = a.join(";");
+      if (!/^[0-9+\-*/().\s]+$/.test(expr)) return "[Invalid math]";
+      try { return String(Function('"use strict";return (' + expr + ')')()); }
+      catch (e) { return "[Math error]"; }
+    },
+    touppercase: function(a) { return (a[0] || "").toUpperCase(); },
+    tolowercase: function(a) { return (a[0] || "").toLowerCase(); },
+    substring: function(a) {
+      var t = a[0] || ""; var s = parseInt(a[1], 10) || 0;
+      var e = parseInt(a[2], 10); if (isNaN(e)) e = t.length;
+      return t.substring(s, e);
+    },
+    replacetext: function(a) { return (a[0] || "").split(a[1] || "").join(a[2] || ""); },
+    length: function(a) { return String((a[0] || "").length); },
+    split: function(a) {
+      var parts = (a[0] || "").split(a[1] || " ");
+      return parts[(parseInt(a[2], 10) - 1)] || "";
+    },
+    channelname: function() { return "general"; },
+    guildname: function() { return "Practice Server"; },
+    botname: function() { return "PracticeBot"; },
+    botping: function() { return "42ms"; },
+    uptime: function() { return "2h 15m"; },
+    date: function() { return new Date().toLocaleDateString(); },
+    time: function() { return new Date().toLocaleTimeString(); },
+    timestamp: function() { return String(Date.now()); },
+    settitle: function(a) { return "**" + (a[0] || "") + "**\n"; },
+    setdescription: function(a) { return (a[0] || "") + "\n"; },
+    setfooter: function(a) { return "\n*" + (a[0] || "") + "*"; },
+    setcolor: function() { return ""; },
+    "if": function(a) {
+      try {
+        var ok = Function('"use strict";return (' + (a[0] || "") + ')')();
+        return ok ? (a[1] || "") : (a[2] || "");
+      } catch (e) { return "[If error]"; }
+    },
+    onlyif: function() { return ""; },
+    onlyifmessage: function() { return ""; },
+    bottyping: function() { return ""; }
+  };
+
+  /* ============================================================
+     PARSING
+     ============================================================ */
+  function splitArgs(str) {
+    var args = [], current = "", depth = 0;
+    for (var i = 0; i < str.length; i++) {
+      var c = str[i];
+      if (c === "[") depth++;
+      else if (c === "]") depth--;
+      else if (c === ";" && depth === 0) { args.push(current); current = ""; continue; }
+      current += c;
+    }
+    if (current !== "" || args.length > 0) args.push(current);
+    return args;
+  }
+
+  function evaluateFunctions(str, ctx) {
+    var result = "", i = 0;
+    while (i < str.length) {
+      if (str[i] === "$") {
+        var j = i + 1;
+        while (j < str.length && /[a-zA-Z0-9_]/.test(str[j])) j++;
+        var fname = str.substring(i + 1, j);
+        if (j < str.length && str[j] === "[") {
+          var depth = 1, k = j + 1;
+          while (k < str.length && depth > 0) {
+            if (str[k] === "[") depth++;
+            else if (str[k] === "]") depth--;
+            k++;
+          }
+          if (depth === 0) {
+            var rawArgs = splitArgs(str.substring(j + 1, k - 1));
+            var evalArgs = [];
+            for (var a = 0; a < rawArgs.length; a++) evalArgs.push(evaluateFunctions(rawArgs[a], ctx));
+            var res = callFunction(fname, evalArgs, ctx);
+            if (res !== undefined) result += res;
+            i = k; continue;
+          }
+        } else {
+          var res2 = callFunction(fname, [], ctx);
+          if (res2 !== undefined) result += res2;
+          i = j; continue;
+        }
+      }
+      result += str[i]; i++;
+    }
+    return result;
+  }
+
+  function callFunction(name, args, ctx) {
+    var fn = supportedFunctions[name.toLowerCase()];
+    if (!fn) {
+      log("Unknown function at runtime: $" + name);
+      return "$" + name + (args.length ? "[" + args.join(";") + "]" : "");
+    }
+    try { var r = fn(args, ctx); return r !== undefined ? String(r) : ""; }
+    catch (e) { log("Error in $" + name + ": " + e.message); return "[Error]"; }
+  }
+
+  function parseCommands(code) {
+    commands = {};
+    var regex = /(?:client|bot)\.command\s*\(\s*\{\s*name\s*:\s*["']([^"']+)["']\s*,\s*code\s*:\s*`([^`]+)`\s*\}\s*\)/g;
+    var match, found = false;
+    while ((match = regex.exec(code)) !== null) {
+      commands[match[1]] = match[2];
+      log("Parsed command: !" + match[1]);
+      found = true;
+    }
+    if (!found && code.trim() !== "") {
+      commands["test"] = code.trim();
+      log("Raw code registered as !test (BDFD mode)");
+    }
+    log("Total commands loaded: " + Object.keys(commands).length);
+  }
+
+  function executeCommand(cmdName, fullMessage) {
+    var code = commands[cmdName];
+    if (!code) return;
+    var args = fullMessage.trim().split(/\s+/).slice(1);
+    var ctx = {
+      message: fullMessage, args: args,
+      author: { id: "123456789012345678", username: "TestUser" },
+      send: function(text) { Discord.addMessage("PracticeBot", text, true); }
+    };
+    log("Executing !" + cmdName);
+    try {
+      var out = evaluateFunctions(code, ctx);
+      if (out && out.trim() !== "") ctx.send(out);
+      log("Finished !" + cmdName);
+    } catch (e) {
+      log("Execution error: " + e.message);
+      Discord.addMessage("System", "Error: " + e.message, false);
+    }
+  }
+
+  /* ============================================================
+     DISCORD UI
+     ============================================================ */
+  var Discord = {
+    messagesEl: document.getElementById("messages"),
+    addMessage: function(author, text, isBot) {
+      var div = document.createElement("div");
+      div.className = "msg";
+      var avColor = isBot ? "#7289da" : "#ed4245";
+      div.innerHTML =
+        '<div class="avatar" style="background:' + avColor + ';">' +
+          escapeHtml(author.charAt(0).toUpperCase()) + '</div>' +
+        '<div class="msg-body">' +
+          '<div class="msg-author">' + escapeHtml(author) +
+            (isBot ? '<span class="bot-tag">BOT</span>' : "") + '</div>' +
+          '<div class="msg-text">' + escapeHtml(text) + '</div></div>';
+      this.messagesEl.appendChild(div);
+      this.messagesEl.scrollTop = this.messagesEl.scrollHeight;
+    }
+  };
+
+  /* ============================================================
+     LINE NUMBERS + SCROLL SYNC  (FIX #5)
+     ============================================================ */
+  function updateLineNumbers() {
+    var code = codeEditor.value;
+    var count = code.split("\n").length;
+    var out = "";
+    for (var i = 1; i <= count; i++) out += i + "\n";
+    lineNums.textContent = out;
+    lineNums.scrollTop = codeEditor.scrollTop;
+  }
+  function syncScroll() {
+    lineNums.scrollTop = codeEditor.scrollTop;
+  }
+  codeEditor.addEventListener("input", updateLineNumbers);
+  codeEditor.addEventListener("scroll", syncScroll);
+  codeEditor.addEventListener("change", updateLineNumbers);
+
+  /* ============================================================
+     TUTORIALS
+     ============================================================ */
+  var tutorials = [
+    { title: "1. Your First aoi.js Command",
+      desc: "Every aoi.js command has a name and a code string.",
+      code: 'client.command({\n  name: "ping",\n  code: `Pong! $pingms`\n});' },
+    { title: "2. Using Arguments",
+      desc: "Use $args[1], $args[2] to read words after the command.",
+      code: 'client.command({\n  name: "say",\n  code: `You said: $args[1] $args[2]`\n});' },
+    { title: "3. Variables",
+      desc: "Store data with $setVar and read it with $getVar.",
+      code: 'client.command({\n  name: "setname",\n  code: `$setVar[username;$args[1]]Name set!`\n});\n\nclient.command({\n  name: "getname",\n  code: `Your name is $getVar[username]`\n});' },
+    { title: "4. BDFD Style (Raw Code)",
+      desc: "Paste raw code without client.command and it becomes !test.",
+      code: '$nomention\nHello $authorUsername! Your ID is $authorID' },
+    { title: "5. Simulated Embeds",
+      desc: "Build a simple embed-like message.",
+      code: 'client.command({\n  name: "embed",\n  code: `$setTitle[My Embed]$setDescription[This is a simulated embed.]`\n});' },
+    { title: "6. Math & Random",
+      desc: "Use $math for calculations and $random[min;max] for random numbers.",
+      code: 'client.command({\n  name: "roll",\n  code: `You rolled $random[1;6]`\n});' }
+  ];
+
+  function renderTutorials() {
+    try {
+      var c = document.getElementById("tutorialsContent");
+      var html = "";
+      for (var i = 0; i < tutorials.length; i++) {
+        var t = tutorials[i];
+        html += '<div class="tut-card"><h3>' + escapeHtml(t.title) + '</h3><p>' + escapeHtml(t.desc) + '</p>' +
+                '<div class="code-block">' + escapeHtml(t.code) + '</div>' +
+                '<button class="btn secondary load-tut" data-code="' +
+                encodeURIComponent(t.code) + '">Load into Editor</button></div>';
+      }
+      html += '<div class="tut-card"><h3>Supported Functions</h3>' +
+        '<div class="code-block">' +
+        'Basic: $pingms, $ping, $authorID, $authorUsername, $message, $args[1]\n' +
+        'Sending: $sendMessage[text], $reply[text], $deletecommand, $nomention\n' +
+        'Variables: $setVar[name;value], $getVar[name], $setUserVar[name;value], $getUserVar[name]\n' +
+        'Random/Math: $random[min;max], $randomString[length], $math[1+2]\n' +
+        'Strings: $toUpperCase, $toLowerCase, $substring, $replaceText, $length, $split\n' +
+        'Context: $channelName, $guildName, $botName, $botPing, $uptime, $date, $time, $timestamp\n' +
+        'Embed: $setTitle, $setDescription, $setFooter\n' +
+        'Conditional: $if[condition;true;false]' +
+        '</div></div>';
+      c.innerHTML = html;
+      var btns = c.querySelectorAll(".load-tut");
+      for (var b = 0; b < btns.length; b++) {
+        btns[b].addEventListener("click", function() {
+          codeEditor.value = decodeURIComponent(this.getAttribute("data-code"));
+          updateLineNumbers();
+          switchTab("editor");
+          log("Tutorial code loaded.");
+        });
+      }
+    } catch (e) { log("Tutorial render error: " + e.message); }
+  }
+
+  /* ============================================================
+     BUG TESTER WITH LINE NUMBERS  (FIX #1, #2, #7)
+     ============================================================ */
+  function lineAt(charIndex) {
+    var line = 1;
+    for (var i = 0; i < charIndex && i < codeEditor.value.length; i++) {
+      if (codeEditor.value[i] === "\n") line++;
+    }
+    return line;
+  }
+  function colAt(charIndex) {
+    var col = 1;
+    for (var i = charIndex - 1; i >= 0; i--) {
+      if (codeEditor.value[i] === "\n") break;
+      col++;
+    }
+    return col;
+  }
+
+  function runBugTester(code) {
+    var issues = [];   // { line, col, msg }
+
+    /* --- 1. Bracket & string balance (string-aware) --- */
+    var brackets = { "[": "]", "{": "}", "(": ")" };
+    var stack = [];    // { char, pos }
+    var inString = null;
+    var stringStart = 0;
+    var escaped = false;
+
+    for (var i = 0; i < code.length; i++) {
+      var ch = code[i];
+      if (escaped) { escaped = false; continue; }
+      if (ch === "\\") { escaped = true; continue; }
+      if (inString) {
+        if (ch === inString) inString = null;
+        continue;
+      }
+      if (ch === "`" || ch === "'" || ch === '"') {
+        inString = ch; stringStart = i; continue;
+      }
+      if (brackets[ch]) {
+        stack.push({ char: ch, pos: i });
+      } else if (ch === "]" || ch === "}" || ch === ")") {
+        if (stack.length === 0) {
+          issues.push({ line: lineAt(i), col: colAt(i),
+                        msg: "Unmatched closing bracket '" + ch + "'" });
+        } else {
+          var open = stack.pop();
+          if (brackets[open.char] !== ch) {
+            issues.push({ line: lineAt(open.pos), col: colAt(open.pos),
+                          msg: "Bracket '" + open.char + "' opened here does not match closing '" + ch +
+                               "' on line " + lineAt(i) });
+          }
+        }
+      }
+    }
+    if (inString) {
+      issues.push({ line: lineAt(stringStart), col: colAt(stringStart),
+                    msg: "Unclosed string — missing closing " + inString });
+    }
+    while (stack.length > 0) {
+      var u = stack.pop();
+      issues.push({ line: lineAt(u.pos), col: colAt(u.pos),
+                    msg: "Unclosed bracket '" + u.char + "'" });
+    }
+
+    /* --- 2. Unknown $functions (FIX #2: requires letter start) --- */
+    var funcRegex = /\$([a-zA-Z][a-zA-Z0-9_]*)/g;
+    var match;
+    while ((match = funcRegex.exec(code)) !== null) {
+      var fname = match[1].toLowerCase();
+      if (!supportedFunctions[fname]) {
+        issues.push({ line: lineAt(match.index), col: colAt(match.index),
+                      msg: "Unknown function: $" + match[1] + " (not in simulator)" });
+      }
+    }
+
+    /* --- 3. Command structure --- */
+    if (/(?:client|bot)\.command/.test(code)) {
+      var nameM = code.match(/name\s*:/);
+      if (!nameM) {
+        var cmdIdx = code.search(/(?:client|bot)\.command/);
+        issues.push({ line: lineAt(cmdIdx),
+                      msg: 'client.command() is missing the "name" property' });
+      }
+      var codeM = code.match(/code\s*:/);
+      if (!codeM) {
+        var cmdIdx2 = code.search(/(?:client|bot)\.command/);
+        issues.push({ line: lineAt(cmdIdx2),
+                      msg: 'client.command() is missing the "code" property' });
+      }
+    }
+
+    /* --- 4. Command name with spaces --- */
+    var nameRx = /name\s*:\s*["'`]([^"'`]+)["'`]/g;
+    while ((match = nameRx.exec(code)) !== null) {
+      if (/\s/.test(match[1])) {
+        issues.push({ line: lineAt(match.index), col: colAt(match.index),
+                      msg: 'Command name "' + match[1] + '" contains spaces (should be one word)' });
+      }
+      if (match[1].trim() === "") {
+        issues.push({ line: lineAt(match.index),
+                      msg: "Command name is empty" });
+      }
+    }
+
+    /* --- 5. Truly empty / no-function cases --- */
+    if (code.trim() === "") {
+      issues.push({ line: 0, msg: "Code editor is empty. Nothing to test." });
+    } else if (code.indexOf("$") === -1 && !/(?:setVar|setUserVar)/.test(code)) {
+      issues.push({ line: 1,
+                    msg: "No $functions found — is this a valid aoi.js or BDFD command?" });
+    }
+
+    issues.sort(function(a, b) { return (a.line || 0) - (b.line || 0); });
+    return issues;
+  }
+
+  /* ============================================================
+     TAB SWITCHING
+     ============================================================ */
+  function switchTab(name) {
+    var panels = document.querySelectorAll(".panel");
+    for (var i = 0; i < panels.length; i++) panels[i].classList.remove("active");
+    var btns = document.querySelectorAll(".tab-btn");
+    for (var j = 0; j < btns.length; j++) btns[j].classList.remove("active");
+    var p = document.getElementById("panel-" + name);
+    var b = document.querySelector('.tab-btn[data-tab="' + name + '"]');
+    if (p) p.classList.add("active");
+    if (b) b.classList.add("active");
+
+    // clear the alert highlight once user views debug
+    if (name === "debug" && b) b.classList.remove("has-alert");
+  }
+
+  /* ============================================================
+     JUMP TO LINE  (clickable bug lines)
+     ============================================================ */
+  function jumpToLine(lineNum) {
+    if (!lineNum || lineNum < 1) { switchTab("editor"); return; }
+    switchTab("editor");
+
+    var lines = codeEditor.value.split("\n");
+    var startIdx = 0;
+    for (var i = 0; i < lineNum - 1 && i < lines.length; i++) {
+      startIdx += lines[i].length + 1;
+    }
+    var endIdx = startIdx + (lines[lineNum - 1] || "").length;
+
+    setTimeout(function() {
+      try {
+        codeEditor.focus();
+        codeEditor.setSelectionRange(startIdx, endIdx);
+        // approximate scroll: line height = fontSize * 1.5 = 24
+        codeEditor.scrollTop = Math.max(0, (lineNum - 3) * 24);
+        syncScroll();
+      } catch (e) { /* ignore */ }
+    }, 50);
+  }
+
+  /* ============================================================
+     EVENT WIRING
+     ============================================================ */
+  var tabBtns = document.querySelectorAll(".tab-btn");
+  for (var t = 0; t < tabBtns.length; t++) {
+    tabBtns[t].addEventListener("click", function() {
+      switchTab(this.getAttribute("data-tab"));
+    });
+  }
+
+  document.getElementById("runBtn").addEventListener("click", function() {
+    log("Loading code...");
+    parseCommands(codeEditor.value);
+    switchTab("discord");
+  });
+
+  document.getElementById("clearBtn").addEventListener("click", function() {
+    codeEditor.value = "";
+    updateLineNumbers();
+    log("Editor cleared.");
+  });
+
+  document.getElementById("downloadBtn").addEventListener("click", function() {
+    try {
+      var blob = new Blob([codeEditor.value], { type: "text/javascript" });
+      var url = URL.createObjectURL(blob);
+      var a = document.createElement("a");
+      a.href = url; a.download = "index.js";
+      document.body.appendChild(a); a.click();
+      document.body.removeChild(a); URL.revokeObjectURL(url);
+      log("Downloaded as index.js");
+    } catch (e) {
+      log("Download failed on this browser: " + e.message + " — copy the code manually.");
+    }
+  });
+
+  document.getElementById("loadExampleBtn").addEventListener("click", function() {
+    codeEditor.value =
+      'client.command({\n  name: "ping",\n  code: `Pong! $pingms`\n});\n\n' +
+      'client.command({\n  name: "hello",\n  code: `Hello $authorUsername!`\n});\n\n' +
+      'client.command({\n  name: "roll",\n  code: `You rolled $random[1;6]`\n});';
+    updateLineNumbers();
+    log("Example code loaded.");
+  });
+
+  document.getElementById("clearDebugBtn").addEventListener("click", function() {
+    debugLog.textContent = "";
+    debugStatus.className = "debug-status";
+    debugStatus.textContent = "Log cleared. Ready.";
+  });
+
+  /* === THE BUG TESTER BUTTON (FIX #7: actually wired & visible) === */
+  document.getElementById("bugTesterBtn").addEventListener("click", function() {
+    switchTab("debug");
+    var code = codeEditor.value;
+
+    debugStatus.className = "debug-status running";
+    debugStatus.textContent = "Running bug tester...";
+    log("─── Bug Tester started ───");
+
+    setTimeout(function() {
+      try {
+        var issues = runBugTester(code);
+
+        if (issues.length === 0) {
+          debugStatus.className = "debug-status ok";
+          debugStatus.textContent = "✓ No issues found — code looks good!";
+          log("✅ Bug Tester: No obvious issues found.");
+        } else {
+          debugStatus.className = "debug-status error";
+          debugStatus.textContent = "✗ " + issues.length + " issue(s) found — tap any line to jump to it.";
+          log("🐞 Bug Tester: " + issues.length + " issue(s) found:");
+
+          for (var i = 0; i < issues.length; i++) {
+            var it = issues[i];
+            var label = it.line ? ("Line " + it.line + (it.col ? ":" + it.col : "")) : "General";
+            // Build a clickable log entry
+            logHtml(
+              '<span class="bug-link" data-line="' + (it.line || 0) + '">[' + escapeHtml(label) + ']</span> ' +
+              escapeHtml(it.msg)
+            );
+          }
+
+          // Attach click handlers
+          setTimeout(function() {
+            var links = debugLog.querySelectorAll(".bug-link");
+            for (var k = 0; k < links.length; k++) {
+              links[k].addEventListener("click", function() {
+                jumpToLine(parseInt(this.getAttribute("data-line"), 10) || 0);
+              });
+            }
+          }, 20);
+
+          // Alert tab highlight
+          var dbgTab = document.querySelector('.tab-btn[data-tab="debug"]');
+          if (dbgTab) dbgTab.classList.add("has-alert");
+        }
+      } catch (e) {
+        debugStatus.className = "debug-status error";
+        debugStatus.textContent = "✗ Bug tester crashed: " + e.message;
+        log("CRASH: " + e.message);
+      }
+    }, 60);
+  });
+
+  /* === CHAT INPUT === */
+  var chatInput = document.getElementById("chatInput");
+  chatInput.addEventListener("keydown", function(e) {
+    if (e.key === "Enter" || e.keyCode === 13) {
+      e.preventDefault();
+      sendChat();
+    }
+  });
+
+  function sendChat() {
+    var text = chatInput.value.trim();
+    if (!text) return;
+    Discord.addMessage("TestUser", text, false);
+    chatInput.value = "";
+    if (text.charAt(0) === "!") {
+      var cmdName = text.slice(1).split(/\s+/)[0].toLowerCase();
+      if (commands[cmdName]) executeCommand(cmdName, text);
+      else {
+        Discord.addMessage("System", "Unknown command: !" + cmdName, false);
+        log("Unknown command: !" + cmdName);
+      }
+    }
+  }
+
+  /* ============================================================
+     INIT
+     ============================================================ */
+  renderTutorials();
+  updateLineNumbers();
+  log("Practice lab ready. Load code in Editor tab, then test in Discord tab.");
+  log("Click 'Run Bug Tester' above to check your code for mistakes.");
+
+})();
+</script>
+</body>
+  </html>
